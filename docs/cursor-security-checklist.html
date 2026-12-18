@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The security checklist for apps built with Cursor — Leakproof</title>
+<meta name="description" content="Six checks, with commands, to run before shipping an app built with Cursor: public-prefix secrets, database rules, .env in git, API auth, spend caps.">
+<link rel="canonical" href="https://beingrealfrank.github.io/leakproof/cursor-security-checklist.html">
+<style>
+  body { margin:0; font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; background:#fff; color:#1f2328; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 30px 22px 70px; }
+  a { color:#1a7f37; } code, pre { font-family: ui-monospace, Menlo, monospace; font-size: 14.5px; }
+  pre { background:#f6f8fa; border:1px solid #d0d7de; border-radius:8px; padding:12px 14px; overflow-x:auto; }
+  h1 { line-height:1.2; } h2 { margin-top: 42px; }
+  .cta { background:#f0fdf4; border:1px solid #1a7f3755; border-radius:10px; padding:16px 18px; margin: 36px 0; }
+</style>
+</head>
+<body><div class="wrap">
+<p><a href="./">← Leakproof</a></p>
+<h1>The security checklist for apps built with Cursor</h1>
+<p>Cursor writes code fast and checks nothing about who can reach your data. These are the six things worth ten minutes before you ship an app it helped you build. Each one has a command you can run.</p>
+<h2>1. Look for secrets behind public prefixes</h2>
+<p>When a key "isn't found" in the browser, the quick fix is renaming it to <code>NEXT_PUBLIC_</code> or <code>VITE_</code>, which copies it into the JavaScript every visitor downloads.</p>
+<pre>grep -rnE "(NEXT_PUBLIC|VITE|EXPO_PUBLIC|REACT_APP)_[A-Z0-9_]*(SECRET|SERVICE_ROLE|PRIVATE|OPENAI|ANTHROPIC|DATABASE_URL|WEBHOOK)" \
+  --exclude-dir=node_modules --exclude-dir=.git .</pre>
+<p>Details and fixes: <a href="public-env-secrets-checklist.html">secret keys in your frontend</a>.</p>
+<h2>2. Check database access rules</h2>
+<p>If the app uses Supabase, every table in the <code>public</code> schema needs Row Level Security on, with policies that tie rows to <code>auth.uid()</code>. A policy of <code>using (true)</code> means everyone. Paste your policies into the <a href="supabase-rls-policy-checker.html">browser-only RLS checker</a> or follow the <a href="supabase-rls-checklist.html">RLS checklist</a>. For Firebase, see the <a href="firebase-rules-checklist.html">rules checklist</a>.</p>
+<h2>3. Make sure .env is not in git</h2>
+<pre>git ls-files | grep -E '(^|/)\.env'</pre>
+<p>It should print nothing, or only <code>.env.example</code>. If it prints more, add <code>.env*</code> to <code>.gitignore</code>, run <code>git rm --cached</code> on the file, and rotate every value in it. Keys in git history stay leaked until rotated.</p>
+<h2>4. Verify every API route checks the user</h2>
+<p>Agents often generate routes that trust a user id sent by the client. For each route handler, confirm the user comes from the session on the server, not from the request body, and that the query filters by that user.</p>
+<pre>grep -rnE "req\.(body|json\(\))\.?.*(userId|user_id)" app pages src 2>/dev/null | head</pre>
+<h2>5. Rate-limit and cap anything that spends money</h2>
+<p>An AI endpoint with no limit turns a leaked URL into a surprise bill. Set a monthly spend cap in the provider console and rate-limit per signed-in user.</p>
+<h2>6. Review what the agent added that you didn't ask for</h2>
+<p>Skim the diff for new dependencies, new routes, disabled checks (<code>// @ts-ignore</code>, <code>verify: false</code>), and CORS set to <code>*</code>. Remove what you can't explain.</p>
+<div class="cta">
+<b>Check your repo automatically.</b> Leakproof's free scanner flags tables without RLS, allow-all policies, secrets behind public prefixes, committed .env files and more. It runs locally:
+<pre style="margin:10px 0 6px">npx github:beingRealFrank/leakproof</pre>
+Want someone to go through all of this, plus your live project, and send fix PRs? <a href="./#pricing">See the fixed-price audits</a>.
+</div>
+<p>More checklists: <a href="lovable-security-checklist.html">Lovable</a> · <a href="bolt-security-checklist.html">Bolt</a> · <a href="supabase-rls-checklist.html">Supabase RLS</a> · <a href="firebase-rules-checklist.html">Firebase rules</a></p>
+<script data-goatcounter="https://leakproof.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</div></body></html>
